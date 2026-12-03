@@ -6,7 +6,8 @@ from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er, selector
 
-DOMAIN = "dreame_live_camera"
+from .const import CONF_STREAM_TOKEN, DOMAIN
+from .view import new_token
 
 
 def schema(defaults, include_vacuum=True):
@@ -39,7 +40,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 self._abort_if_unique_id_configured()
                 state = self.hass.states.get(entity.entity_id)
                 name = entity.entity_id.split(".", 1)[1].replace("_", " ").title()
-                return self.async_create_entry(title=f"{name} Live Camera", data=user_input)
+                return self.async_create_entry(title=f"{name} Live Camera", data={**user_input, CONF_STREAM_TOKEN:new_token()})
         return self.async_show_form(step_id="user", data_schema=schema(user_input or {}), errors=errors)
 
     @staticmethod

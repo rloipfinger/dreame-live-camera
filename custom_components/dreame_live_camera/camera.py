@@ -1,9 +1,14 @@
-"""HA-authenticated MJPEG camera; previews never activate hardware."""
-import asyncio
+"""HA-authenticated MJPEG camera; previews never activate hardware.
 
-from aiohttp import web
+The stream source (for HomeKit, go2rtc and ffmpeg) does start the camera when
+it is opened; see view.py.
+"""
 from homeassistant.components.camera import Camera, CameraEntityFeature
 from homeassistant.exceptions import HomeAssistantError
+
+from .const import CONF_STREAM_TOKEN
+from .stream import mjpeg_response
+from .view import stream_path
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -12,13 +17,14 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 class DreameLiveCamera(Camera):
     _attr_should_poll = False
-    _attr_supported_features = CameraEntityFeature.ON_OFF
+    _attr_supported_features = CameraEntityFeature.ON_OFF | CameraEntityFeature.STREAM
     _attr_icon = "mdi:video"
     _attr_frame_interval = 1 / 3
 
     def __init__(self, entry):
         super().__init__()
         self.manager = entry.runtime_data
+        self.entry = entry
         self._attr_unique_id = f"{entry.unique_id}_live_camera"
         self._attr_name = f"{entry.title.removesuffix(' Live Camera')} Live"
 
@@ -61,26 +67,9 @@ class DreameLiveCamera(Camera):
     async def async_turn_off(self):
         await self.manager.async_stop()
 
+    async def stream_source(self):
+        port = self.hass.http.server_port or 8123
+        return f"http://127.0.0.1:{port}{stream_path(self.entry.entry_id, self.entry.data[CONF_STREAM_TOKEN])}"
+
     async def handle_async_still_stream(self, request, interval):
-        manager = self.manager
-        if not manager.active:
-            raise web.HTTPServiceUnavailable(text="Turn on the live camera first")
-        key = manager.viewer_open()
-        response = web.StreamResponse(headers={"Content-Type":"multipart/x-mixed-replace; boundary=frame", "Cache-Control":"no-store"})
-        try:
-            await response.prepare(request)
-            previous = -1
-            while manager.active:
-                async with manager.condition:
-                    await asyncio.wait_for(manager.condition.wait_for(lambda:manager.frames != previous or not manager.active), 20)
-                if not manager.active:
-                    break
-                image, previous = manager.image, manager.frames
-                if image:
-                    part = f"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {len(image)}\r\n\r\n".encode() + image + b"\r\n"
-                    await asyncio.wait_for(response.write(part), 5)
-        except (ConnectionError, TimeoutError):
-            pass
-        finally:
-            manager.viewer_close(key)
-        return response
+        return await mjpeg_response(self.manager, request)

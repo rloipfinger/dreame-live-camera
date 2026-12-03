@@ -28,6 +28,31 @@ The session limit still applies. Simultaneous viewers
 share one connection. Shutdown/unload cancels tasks and stops the owned monitor;
 a session subsequently opened by the phone is not stopped.
 
+### Stream source (HomeKit, go2rtc) – fork addition
+
+The camera also offers a stream source,
+`http://127.0.0.1:<port>/api/dreame_live_camera/<entry_id>/<token>/stream.mjpeg`
+(MJPEG multipart, 640 px, 3 fps). It needs no HA login; a random per-entry token in
+the path protects it. Unlike previews, **opening the stream source starts the
+camera**, so a HomeKit camera accessory works without pressing Start first. Live
+views that Home Assistant serves through its stream/go2rtc path may start it too.
+
+```yaml
+homekit:
+  - name: Vacuum camera
+    mode: accessory
+    port: 21071
+    filter:
+      include_entities:
+        - camera.<vacuum>_live
+    entity_config:
+      camera.<vacuum>_live:
+        support_audio: false
+```
+
+The first image takes up to about 20 seconds. Consider a longer session limit
+in the options for HomeKit viewing.
+
 ## Implementation and limitations
 
 MOVA/Dreame cloud identity → Aliyun identity → PIN-gated monitor → cloud WSS

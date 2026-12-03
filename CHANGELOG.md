@@ -1,3 +1,13 @@
+# 0.3.1.1 (fork)
+
+- Add a stream source for HomeKit, go2rtc and other ffmpeg-based consumers:
+  `http://127.0.0.1:<port>/api/dreame_live_camera/<entry_id>/<token>/stream.mjpeg`.
+  It needs no HA login; a random per-entry token protects it.
+- Opening the stream source starts the camera (unlike previews and snapshots).
+  It stops through the existing rules: two seconds after the last viewer, or at
+  the session limit.
+- Existing entries get their token on the first start after the update.
+
 # 0.3.1
 
 - Complete LAN startup with the native SDK's separate start-play request after

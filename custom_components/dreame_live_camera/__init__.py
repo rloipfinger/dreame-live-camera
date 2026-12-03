@@ -3,9 +3,9 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import entity_registry as er
 
+from .const import CONF_STREAM_TOKEN
 from .manager import LiveCamera
-
-DOMAIN = "dreame_live_camera"
+from .view import async_register_view, new_token
 
 
 async def async_setup_entry(hass, entry):
@@ -17,6 +17,10 @@ async def async_setup_entry(hass, entry):
     cloud = getattr(getattr(device, "_protocol", None), "cloud", None)
     if cloud is None or not getattr(cloud, "logged_in", False):
         raise ConfigEntryNotReady("Dreame/MOVA cloud connection is not ready")
+    if not entry.data.get(CONF_STREAM_TOKEN):
+        # Before the update listener exists, so this does not trigger a reload.
+        hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_STREAM_TOKEN: new_token()})
+    async_register_view(hass)
     manager = LiveCamera(hass, cloud, entry.options.get("pin", entry.data.get("pin", "")), entry.options.get("max_duration", entry.data.get("max_duration", 120)))
     entry.runtime_data = manager
 
