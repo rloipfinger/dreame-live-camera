@@ -28,33 +28,15 @@ The session limit still applies. Simultaneous viewers
 share one connection. Shutdown/unload cancels tasks and stops the owned monitor;
 a session subsequently opened by the phone is not stopped.
 
-### Stream source (HomeKit, go2rtc) – fork addition
+### Fork: live view starts the camera
 
-The camera also offers a stream source,
-`http://127.0.0.1:<port>/api/dreame_live_camera/<entry_id>/<token>/stream.mjpeg`
-(MJPEG multipart, 640 px, 3 fps). It needs no HA login; a random per-entry token in
-the path protects it. Unlike previews, **opening the stream source starts the
-camera**, so a HomeKit camera accessory works without pressing Start first, and
-opening the live view in Home Assistant starts it as well. For this the entity
-always reports "on" (HA refuses streams of cameras that are off); the `streaming`
-state and `status` show whether the camera runs. While it does not, previews show
-a "camera off" or "starting" placeholder.
-
-```yaml
-homekit:
-  - name: Vacuum camera
-    mode: accessory
-    port: 21071
-    filter:
-      include_entities:
-        - camera.<vacuum>_live
-    entity_config:
-      camera.<vacuum>_live:
-        support_audio: false
-```
-
-The first image takes up to about 20 seconds. Consider a longer session limit
-in the options for HomeKit viewing.
+In this fork ([rloipfinger/dreame-live-camera](https://github.com/rloipfinger/dreame-live-camera))
+opening the live view (the camera dialog or a `camera_view: live` card) starts
+the camera; it shows a "starting" placeholder until the first frame arrives
+(up to about 20 seconds). The entity therefore always reports "on"; the
+`streaming` state and `status` show whether the camera runs. Previews and
+snapshots still never start it and show a "camera off" or "starting"
+placeholder. Everything else is unchanged.
 
 ## Implementation and limitations
 

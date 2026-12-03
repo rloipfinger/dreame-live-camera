@@ -1,19 +1,15 @@
 """HA-authenticated MJPEG camera; previews never activate hardware.
 
-The stream source (for HomeKit, go2rtc and ffmpeg) does start the camera when
-it is opened; see view.py. The entity therefore always reports "on" (HA refuses
-streams of cameras that are off); `status` and the `streaming` state show
-whether the camera actually runs. Previews show a placeholder while it does not.
+Fork: opening the live view starts the camera. The entity therefore always
+reports "on"; `status` and the `streaming` state show whether it runs. Previews
+show a placeholder while it does not.
 """
+import asyncio
 from pathlib import Path
 
+from aiohttp import web
 from homeassistant.components.camera import Camera, CameraEntityFeature
 from homeassistant.exceptions import HomeAssistantError
-
-from .const import CONF_STREAM_TOKEN
-from .stream import mjpeg_response
-from .view import stream_path
-
 
 PLACEHOLDERS = ("placeholder_off.jpg", "placeholder_starting.jpg")
 
@@ -23,20 +19,23 @@ def read_placeholders():
     return tuple((folder / name).read_bytes() for name in PLACEHOLDERS)
 
 
+def mjpeg_part(image):
+    return f"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {len(image)}\r\n\r\n".encode() + image + b"\r\n"
+
+
 async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities([DreameLiveCamera(entry)])
 
 
 class DreameLiveCamera(Camera):
     _attr_should_poll = False
-    _attr_supported_features = CameraEntityFeature.ON_OFF | CameraEntityFeature.STREAM
+    _attr_supported_features = CameraEntityFeature.ON_OFF
     _attr_icon = "mdi:video"
     _attr_frame_interval = 1 / 3
 
     def __init__(self, entry):
         super().__init__()
         self.manager = entry.runtime_data
-        self.entry = entry
         self._attr_unique_id = f"{entry.unique_id}_live_camera"
         self._attr_name = f"{entry.title.removesuffix(' Live Camera')} Live"
         self.placeholders = (None, None)
@@ -86,9 +85,33 @@ class DreameLiveCamera(Camera):
     async def async_turn_off(self):
         await self.manager.async_stop()
 
-    async def stream_source(self):
-        port = self.hass.http.server_port or 8123
-        return f"http://127.0.0.1:{port}{stream_path(self.entry.entry_id, self.entry.data[CONF_STREAM_TOKEN])}"
-
     async def handle_async_still_stream(self, request, interval):
-        return await mjpeg_response(self.manager, request)
+        manager = self.manager
+        key = manager.viewer_open()
+        response = web.StreamResponse(headers={"Content-Type":"multipart/x-mixed-replace; boundary=frame", "Cache-Control":"no-store"})
+        try:
+            await response.prepare(request)
+            if not manager.active:
+                # Fork: the live view starts the camera; show "starting" meanwhile.
+                if self.placeholders[1]:
+                    await asyncio.wait_for(response.write(mjpeg_part(self.placeholders[1])), 5)
+                try:
+                    await manager.async_start()
+                except Exception:
+                    if self.placeholders[0]:
+                        await asyncio.wait_for(response.write(mjpeg_part(self.placeholders[0])), 5)
+                    return response
+            previous = -1
+            while manager.active:
+                async with manager.condition:
+                    await asyncio.wait_for(manager.condition.wait_for(lambda:manager.frames != previous or not manager.active), 20)
+                if not manager.active:
+                    break
+                image, previous = manager.image, manager.frames
+                if image:
+                    await asyncio.wait_for(response.write(mjpeg_part(image)), 5)
+        except (ConnectionError, TimeoutError):
+            pass
+        finally:
+            manager.viewer_close(key)
+        return response

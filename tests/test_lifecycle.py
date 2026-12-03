@@ -25,13 +25,13 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
             config_entries=SimpleNamespace(async_forward_entry_setups=AsyncMock()),
         )
         entry = SimpleNamespace(
-            data={"vacuum_entity_id": "vacuum.test", "stream_token": "secret"}, options={},
+            data={"vacuum_entity_id": "vacuum.test"}, options={},
             async_on_unload=Mock(), add_update_listener=Mock(),
         )
         vacuum = SimpleNamespace(platform="dreame_vacuum", config_entry_id="vacuum-entry")
         with patch("custom_components.dreame_live_camera.er.async_get") as registry, patch(
             "custom_components.dreame_live_camera.LiveCamera", return_value=manager
-        ), patch("custom_components.dreame_live_camera.async_register_view"):
+        ):
             registry.return_value.async_get.return_value = vacuum
             self.assertTrue(await async_setup_entry(hass, entry))
 

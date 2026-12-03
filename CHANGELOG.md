@@ -18,6 +18,19 @@
   the session limit.
 - Existing entries get their token on the first start after the update.
 
+# 0.3.1.3 (fork)
+
+- Back to the original apart from one addition: opening the live view in Home
+  Assistant starts the camera. Until the first frame arrives, the live view
+  shows a "starting" placeholder.
+- Removed the token-protected stream source of 0.3.1.1 (it was only for
+  HomeKit). Because of it Home Assistant tried WebRTC/HLS, which cannot play the
+  MJPEG stream, so the live view stayed black.
+- The entity always reports "on" (otherwise the live view is not offered); the
+  `streaming` state and `status` show whether the camera runs. Previews show a
+  "camera off" or "starting" placeholder (`tools/render_placeholders.py`).
+- A `stream_token` left in existing entries by 0.3.1.1/0.3.1.2 is ignored.
+
 # 0.3.1
 
 - Complete LAN startup with the native SDK's separate start-play request after
