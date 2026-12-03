@@ -34,8 +34,11 @@ The camera also offers a stream source,
 `http://127.0.0.1:<port>/api/dreame_live_camera/<entry_id>/<token>/stream.mjpeg`
 (MJPEG multipart, 640 px, 3 fps). It needs no HA login; a random per-entry token in
 the path protects it. Unlike previews, **opening the stream source starts the
-camera**, so a HomeKit camera accessory works without pressing Start first. Live
-views that Home Assistant serves through its stream/go2rtc path may start it too.
+camera**, so a HomeKit camera accessory works without pressing Start first, and
+opening the live view in Home Assistant starts it as well. For this the entity
+always reports "on" (HA refuses streams of cameras that are off); the `streaming`
+state and `status` show whether the camera runs. While it does not, previews show
+a "camera off" or "starting" placeholder.
 
 ```yaml
 homekit:

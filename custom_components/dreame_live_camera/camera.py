@@ -1,14 +1,26 @@
 """HA-authenticated MJPEG camera; previews never activate hardware.
 
 The stream source (for HomeKit, go2rtc and ffmpeg) does start the camera when
-it is opened; see view.py.
+it is opened; see view.py. The entity therefore always reports "on" (HA refuses
+streams of cameras that are off); `status` and the `streaming` state show
+whether the camera actually runs. Previews show a placeholder while it does not.
 """
+from pathlib import Path
+
 from homeassistant.components.camera import Camera, CameraEntityFeature
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import CONF_STREAM_TOKEN
 from .stream import mjpeg_response
 from .view import stream_path
+
+
+PLACEHOLDERS = ("placeholder_off.jpg", "placeholder_starting.jpg")
+
+
+def read_placeholders():
+    folder = Path(__file__).parent
+    return tuple((folder / name).read_bytes() for name in PLACEHOLDERS)
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -27,10 +39,11 @@ class DreameLiveCamera(Camera):
         self.entry = entry
         self._attr_unique_id = f"{entry.unique_id}_live_camera"
         self._attr_name = f"{entry.title.removesuffix(' Live Camera')} Live"
+        self.placeholders = (None, None)
 
     @property
     def is_on(self):
-        return self.manager.active
+        return True
 
     @property
     def is_streaming(self):
@@ -54,9 +67,15 @@ class DreameLiveCamera(Camera):
         await super().async_added_to_hass()
         self.manager.listeners.add(self.async_write_ha_state)
         self.async_on_remove(lambda:self.manager.listeners.discard(self.async_write_ha_state))
+        self.placeholders = await self.hass.async_add_executor_job(read_placeholders)
 
     async def async_camera_image(self, width=None, height=None):
-        return self.manager.image  # Never call start for previews/snapshots.
+        # Never call start for previews/snapshots.
+        manager = self.manager
+        if manager.image:
+            return manager.image
+        starting = manager.active or manager.stage.startswith("Connecting")
+        return self.placeholders[1 if starting else 0]
 
     async def async_turn_on(self):
         try:

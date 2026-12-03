@@ -1,3 +1,13 @@
+# 0.3.1.2 (fork)
+
+- The camera entity always reports "on". Home Assistant refused live views of a
+  camera that was off ("Camera ... is off"), so opening the entity could never
+  reach the stream source. The `streaming` state and `status` show whether the
+  camera actually runs; `camera.turn_on`/`turn_off` and the buttons still work.
+- Previews show a placeholder while the camera is off or starting
+  (`tools/render_placeholders.py`) instead of no image.
+- Opening the live view in Home Assistant now starts the camera.
+
 # 0.3.1.1 (fork)
 
 - Add a stream source for HomeKit, go2rtc and other ffmpeg-based consumers:
